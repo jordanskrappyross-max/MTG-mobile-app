@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import AddPlayer from '../components/AddPlayer'
 import Screen from '../components/Screen'
-import { card, plainButton, primaryButton, textInput } from '../components/styles'
-import { MAX_PLAYERS, NAME_MAX, byUsage, sameName, type DraftPlayer } from '../lib/eventDraft'
+import { primaryButton } from '../components/styles'
+import { MAX_PLAYERS, byUsage, type DraftPlayer } from '../lib/eventDraft'
 import { useEventSetup } from '../lib/eventSetup'
 import { strings } from '../strings'
 
@@ -12,8 +12,6 @@ const t = strings.picker
 export default function PlayerPicker() {
   const { data, draft, update } = useEventSetup()
   const navigate = useNavigate()
-  const [name, setName] = useState('')
-  const [matching, setMatching] = useState<DraftPlayer | null>(null)
 
   const known: DraftPlayer[] = [
     ...draft.newPlayers,
@@ -22,26 +20,6 @@ export default function PlayerPicker() {
   const isPicked = (id: string) => draft.players.some((p) => p.id === id)
   const available = known.filter((p) => !isPicked(p.id))
   const full = draft.players.length >= MAX_PLAYERS
-
-  function finishAdding(changes: Parameters<typeof update>[0]) {
-    update(changes)
-    setName('')
-    setMatching(null)
-  }
-
-  function addNew() {
-    const player: DraftPlayer = { id: crypto.randomUUID(), name: name.trim(), isNew: true }
-    finishAdding({ newPlayers: [...draft.newPlayers, player], players: [...draft.players, player] })
-  }
-
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    if (!name.trim() || full) return
-    // Someone not picked yet comes first: they're the one worth offering.
-    const match = [...available, ...draft.players].find((p) => sameName(p.name, name))
-    if (match) setMatching(match)
-    else addNew()
-  }
 
   return (
     <Screen title={t.title} backTo="/events">
@@ -71,77 +49,16 @@ export default function PlayerPicker() {
           )}
         </section>
 
-        <form onSubmit={submit} className={`${card} flex flex-col gap-3`}>
-          <label htmlFor="new-player" className="text-slate-300">
-            {t.newPlayer}
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="new-player"
-              autoComplete="off"
-              autoCapitalize="words"
-              enterKeyHint="done"
-              maxLength={NAME_MAX.player}
-              placeholder={t.newPlayerPlaceholder}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value)
-                setMatching(null)
-              }}
-              className={textInput}
-            />
-            <button type="submit" disabled={!name.trim() || full} className={primaryButton}>
-              {t.add}
-            </button>
-          </div>
-          {matching && (
-            <div role="alert" className="flex flex-col gap-2">
-              <p className="text-amber-300">
-                {isPicked(matching.id) ? t.alreadyPlaying(matching.name) : t.alreadyExists(matching.name)}
-              </p>
-              {!isPicked(matching.id) && (
-                <button
-                  type="button"
-                  className={primaryButton}
-                  onClick={() => finishAdding({ players: [...draft.players, matching] })}
-                >
-                  {t.samePerson(matching.name)}
-                </button>
-              )}
-              <button type="button" className={plainButton} onClick={addNew}>
-                {t.differentPerson}
-              </button>
-            </div>
-          )}
-        </form>
-
-        <section aria-labelledby="usual">
-          <h2 id="usual" className="mb-2 text-lg font-bold">
-            {t.usualPlayers}
-          </h2>
-          {available.length === 0 ? (
-            <p className="text-slate-400">{known.length === 0 ? t.noPlayersYet : t.everyonePicked}</p>
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {available.map((p) => (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    aria-label={t.pick(p.name)}
-                    disabled={full}
-                    onClick={() => update({ players: [...draft.players, p] })}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl bg-slate-800 px-4 text-left text-lg active:bg-slate-700 disabled:opacity-60"
-                  >
-                    <span className="truncate">{p.name}</span>
-                    <span aria-hidden="true" className="text-slate-400">
-                      +
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        <AddPlayer
+          available={available}
+          taken={draft.players}
+          disabled={full}
+          emptyText={known.length === 0 ? t.noPlayersYet : t.everyonePicked}
+          onPick={(player) => update({ players: [...draft.players, player] })}
+          onCreate={(player) =>
+            update({ newPlayers: [...draft.newPlayers, player], players: [...draft.players, player] })
+          }
+        />
       </div>
 
       <div className="sticky bottom-0 -mx-4 mt-6 bg-slate-900 px-4 py-3">

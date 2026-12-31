@@ -1,13 +1,13 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import type { Session } from '@supabase/supabase-js'
 import App from '../App'
 import { AuthContext, type AuthClient } from '../lib/auth'
-import type { StartEventRequest } from '../lib/eventDraft'
-import { EventsApiContext, type EventDetails, type SetupData } from '../lib/eventsApi'
+import { EventsApiContext, type SetupData } from '../lib/eventsApi'
 import { strings } from '../strings'
+import { entrant, fakeEventsApi, makeDetails } from '../test/fakeEventsApi'
 
 const t = strings.events
 const p = strings.picker
@@ -28,33 +28,19 @@ const setupData: SetupData = {
   ],
   lastPlayerCount: 4,
   running: [],
+  finished: [],
 }
 
-const details: EventDetails = {
+const details = makeDetails({
   id: 'ev1',
-  name: null,
   formatName: 'Cube',
   createdAt: new Date(2026, 10, 20),
-  organizerId: 'u1',
-  plannedRounds: 3,
   topCutSize: 4,
-  timerMinutes: 50,
-  bestOf: 3,
   draftSeating: true,
-  players: [
-    { id: 'jae', name: 'Jae', draftSeat: 2 },
-    { id: 'minsu', name: 'Minsu', draftSeat: 1 },
-  ],
-}
+  players: [entrant('jae', 'Jae', { draftSeat: 2 }), entrant('minsu', 'Minsu', { draftSeat: 1 })],
+})
 
-function fakeApi() {
-  return {
-    loadSetup: vi.fn(async () => setupData),
-    startEvent: vi.fn(async (_request: StartEventRequest) => {}),
-    loadEvent: vi.fn(async (): Promise<EventDetails | null> => details),
-    deleteEvent: vi.fn(async () => {}),
-  }
-}
+const fakeApi = () => fakeEventsApi(details, setupData)
 
 function renderAt(path: string, api = fakeApi(), who: Session | null = session) {
   render(
@@ -179,11 +165,12 @@ describe('Events home', () => {
     expect(ids[0]).toBe(ids[1])
   })
 
-  it('links to events that are still running', async () => {
+  it('links to events that are running or recently finished', async () => {
     const api = fakeApi()
-    api.loadSetup.mockResolvedValueOnce({ ...setupData, running: [details] })
+    api.loadSetup.mockResolvedValueOnce({ ...setupData, running: [details], finished: [{ ...details, id: 'ev0', name: 'Old one' }] })
     renderAt('/events', api)
     expect(await screen.findByRole('link', { name: /Cube · Nov 20/ })).toHaveAttribute('href', '/events/ev1')
+    expect(screen.getByRole('link', { name: /Old one/ })).toHaveAttribute('href', '/events/ev0')
   })
 })
 
@@ -233,7 +220,8 @@ describe('event page', () => {
 
   it('deletes only after a second tap', async () => {
     const { api, user } = renderAt('/events/ev1')
-    await user.click(await screen.findByRole('button', { name: e.delete }))
+    await user.click(await screen.findByRole('radio', { name: e.tabPlayers }))
+    await user.click(screen.getByRole('button', { name: e.delete }))
     expect(api.deleteEvent).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: e.deleteConfirm }))
     expect(api.deleteEvent).toHaveBeenCalledWith('ev1')
@@ -243,8 +231,9 @@ describe('event page', () => {
   it('hides delete from everyone but the organizer', async () => {
     const api = fakeApi()
     api.loadEvent.mockResolvedValueOnce({ ...details, organizerId: 'someone-else' })
-    renderAt('/events/ev1', api)
-    await screen.findByRole('heading', { name: e.seatsHeading })
+    const { user } = renderAt('/events/ev1', api)
+    await user.click(await screen.findByRole('radio', { name: e.tabPlayers }))
+    expect(screen.getByText('Minsu')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: e.delete })).not.toBeInTheDocument()
   })
 

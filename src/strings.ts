@@ -1,6 +1,8 @@
 // Every piece of on-screen text lives here, so the app can be translated later
 // (Korean localization is planned). Never hard-code UI text in components.
 const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+const percent = new Intl.NumberFormat('en-US', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const nameList = new Intl.ListFormat('en-US', { type: 'conjunction' })
 
 export const strings = {
   appName: 'Upkeep MTG',
@@ -44,6 +46,7 @@ export const strings = {
     openSeat: (seat: number) => `New player ${seat}`,
 
     inProgress: 'In progress',
+    finished: 'Recently finished',
     kindLabel: 'Type of event',
     limited: 'Limited',
     constructed: 'Constructed',
@@ -117,17 +120,107 @@ export const strings = {
     title: 'Event',
     loadFailed: 'This event couldn’t be loaded. Check your connection and try again.',
     notFound: 'This event doesn’t exist any more.',
-    playersHeading: (count: number) => `Players (${count})`,
     seatsHeading: 'Draft seats',
     seatsHint: 'Sit in this order around the table. The last seat is next to seat 1.',
-    pairingsLater: 'The event is saved. Pairings, results and standings are added in the next update.',
     summaryRounds: (rounds: number) => (rounds === 1 ? '1 round' : `${rounds} rounds`),
     summaryTopCut: (size: number) => (size === 0 ? 'No top cut' : `Top ${size} cut`),
+    saveFailed: 'That didn’t save. Check your connection, look at what’s on screen, and try again.',
+    refreshFailed: 'It saved, but the screen couldn’t be refreshed. Check your connection and try again.',
+    cancel: 'Cancel',
+
+    tabs: 'Parts of this event',
+    tabRounds: 'Rounds',
+    tabStandings: 'Standings',
+    tabPlayers: 'Players',
+
+    winner: (names: string[]) => (names.length === 1 ? `🏆 ${names[0]} won the event!` : `🏆 ${nameList.format(names)} tied for first!`),
+    finished: 'This event has ended.',
+
+    swissRound: (number: number, total: number) => `Round ${number} of ${total}`,
+    /** Named by how many matches the top-cut round has. */
+    topCutRound: (matches: number) => (matches === 1 ? 'Final' : matches === 2 ? 'Semifinals' : 'Quarterfinals'),
+    previousRound: 'Previous round',
+    nextRound: 'Next round',
+
+    table: (number: number) => `Table ${number}`,
+    versus: 'vs',
+    bye: 'No opponent this round. A bye counts as a 2–0 win.',
+    score: (games1: number, games2: number) => `${games1}–${games2}`,
+    winsWith: (name: string) => `${name} wins`,
+    draw: 'Draw',
+    enterResult: 'Enter result',
+    enterResultFor: (name1: string, name2: string) => `Enter result for ${name1} vs ${name2}`,
+    changeResult: 'Change result',
+    changeResultFor: (name1: string, name2: string) => `Change result for ${name1} vs ${name2}`,
+    reportResult: 'Report result',
+    clearResult: 'Clear result',
+    pickScore: (name1: string, name2: string) => `Score for ${name1} vs ${name2}`,
+    noResultYet: 'Still playing',
+    reportedOrganizer: 'Reported by a player. Is this right?',
+    reportedWaiting: 'Reported. Waiting for the organizer to confirm.',
+    confirm: 'Confirm',
+    confirmFor: (name1: string, name2: string) => `Confirm the result of ${name1} vs ${name2}`,
+    confirmAll: (count: number) => `Confirm all ${count} reported results`,
+    editPairedNotice: 'The next round is already paired and won’t change. To pair it again with the new result, go to that round and tap Undo pairings.',
+    editLateWarning: 'Results from a later round are already in. Standings will be worked out again, but rounds that are already paired stay as they are.',
+
+    undo: 'Undo pairings',
+    undoQuestion: 'Undo these pairings? Pairing again can give different matches.',
+    undoConfirm: 'Yes, undo',
+
+    resultsLeft: (count: number) => (count === 1 ? '1 result is still missing.' : `${count} results are still missing.`),
+    waitingForOrganizer: 'The organizer will pair the next round soon.',
+    waitingForFirstRound: 'Round 1 hasn’t been paired yet.',
+    roundDone: 'All results are in.',
+    showStandings: 'See standings',
+    pairRound: (number: number) => `Pair round ${number}`,
+    startTopCut: (size: number) => `Start the top ${size}`,
+    pairTopCut: (matches: number) => (matches === 1 ? 'Start the final' : 'Start the semifinals'),
+    blocked: {
+      not_enough_players: 'There aren’t enough players left to pair another round.',
+      round_not_finished: 'A result from this round is still missing.',
+      round_limit_reached: 'With this many players, there can’t be another round without a rematch.',
+      only_rematches_left: 'Everyone left has already played each other, so the next round can’t be paired without a rematch.',
+      everyone_had_a_bye: 'Someone would have to sit out, but everyone still playing has already had a bye.',
+      top_cut_too_small: 'There aren’t enough players left for the top cut.',
+    },
+    allRoundsDone: 'Every round has been played.',
+    end: 'End event',
+    endEarly: 'End event early',
+    endQuestion: 'End this event? It can’t be started again, but you can still fix a wrong result.',
+    endConfirm: 'Yes, end it',
+
+    standingsEmpty: 'Standings show up here after round 1 is paired.',
+    standingsRunning: 'This round isn’t finished, so these will still change.',
+    standingsSwiss: 'These are the standings from before the top cut.',
+    standingsAfter: (round: number) => `After round ${round}`,
+    rank: 'Rank',
+    player: 'Player',
+    points: 'Points',
+    record: 'Record',
+    recordHint: 'Record is wins–losses–draws. Ties are broken by these percentages, in order: OMW is how often your opponents won their matches, GW is how often you won your games, and OGW is how often your opponents won their games.',
+    recordValue: (wins: number, losses: number, draws: number) => `${wins}–${losses}–${draws}`,
+    tiebreakers: (omw: number, gw: number, ogw: number) =>
+      `OMW ${percent.format(omw)} · GW ${percent.format(gw)} · OGW ${percent.format(ogw)}`,
+
+    playerCount: (count: number) => (count === 1 ? '1 player' : `${count} players`),
+    dropped: 'Dropped',
+    droppedAfter: (round: number) => (round === 0 ? 'Dropped before round 1' : `Dropped after round ${round}`),
+    joinedLate: (round: number) => `Joined in round ${round}`,
+    drop: 'Drop',
+    dropPlayer: (name: string) => `Drop ${name}`,
+    undrop: 'Bring back',
+    undropPlayer: (name: string) => `Bring back ${name}`,
+    dropHint: 'Someone who drops keeps their results and isn’t paired again. If they’re in the middle of a match, still enter its result.',
+    addPlayer: 'Add a player',
+    addPlayerHint: 'They play from round 1.',
+    addLateHint: (round: number) => `They play from round ${round}, and get a 0–2 loss for each round they missed.`,
+    playersFailed: 'Your usual players couldn’t be loaded. You can still type a name.',
+
     delete: 'Delete event',
-    deleteQuestion: 'Delete this event for good? Your players stay on your list.',
+    deleteQuestion: 'Delete this event for good, with all its results? Your players stay on your list.',
     deleteConfirm: 'Yes, delete it',
     deleteCancel: 'Keep it',
-    deleteFailed: 'The event couldn’t be deleted. Check your connection and try again.',
   },
 
   settings: {

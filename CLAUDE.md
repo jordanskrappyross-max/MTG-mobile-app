@@ -36,5 +36,8 @@ Jordan is not a developer. Anything Jordan has to do (Vercel, Supabase, phone te
 - `src/lib/engine/` — pairings, byes, standings and top cut; import from `src/lib/engine`, not the files inside
 - `src/lib/eventDraft.ts` — the event being set up (pure logic, kept in localStorage until Start)
 - `src/lib/eventsApi.ts` — every database call for events; tests pass a fake through `EventsApiContext`
+- `src/lib/eventProgress.ts` — what happens next in a running event, and what may still be changed (pure logic, on top of the engine)
+- `src/components/event/` — the parts of the event page; every change goes through `save` in `useEvent.ts`, which reloads the event after
+- `src/test/fakeEventsApi.ts` — an in-memory stand-in for the database, for screen tests
 - `src/strings.ts` — all UI text
 - `public/icons/` — app icons (placeholder hourglass)
