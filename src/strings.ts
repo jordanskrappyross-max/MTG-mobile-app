@@ -1,5 +1,7 @@
 // Every piece of on-screen text lives here, so the app can be translated later
 // (Korean localization is planned). Never hard-code UI text in components.
+const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' })
+
 export const strings = {
   appName: 'Upkeep MTG',
   appTagline: 'Magic events and Commander games with friends',
@@ -28,6 +30,105 @@ export const strings = {
   },
 
   comingSoon: 'Coming soon. This screen is built in a later phase.',
+
+  events: {
+    loading: 'Loading…',
+    notAvailable: 'Events need the online database, which isn’t set up yet.',
+    signInNeeded: 'Sign in first, so your events and players are saved.',
+    signIn: 'Go to sign in',
+    loadFailed: 'Your players and formats couldn’t be loaded. Check your connection and try again.',
+    tryAgain: 'Try again',
+
+    /** Used when the organizer doesn't type a name, like "Cube Night · Nov 20". */
+    autoName: (format: string | null, date: Date) => `${format ?? 'Untitled'} · ${shortDate.format(date)}`,
+    openSeat: (seat: number) => `New player ${seat}`,
+
+    inProgress: 'In progress',
+    kindLabel: 'Type of event',
+    limited: 'Limited',
+    constructed: 'Constructed',
+    format: 'Format',
+    noFormat: 'No format chosen',
+    addFormat: '+ Add format',
+    newFormatName: 'New format name',
+    newFormatPlaceholder: 'Friday Cube',
+    saveFormat: 'Save format',
+    cancel: 'Cancel',
+
+    playerCount: 'Number of players',
+    choosePlayers: 'Choose players',
+    roster: 'Players',
+
+    options: 'Event options',
+    eventName: 'Event name',
+    rounds: 'Rounds',
+    roundsLimit: (max: number) => `The most rounds for this many players is ${max}.`,
+    topCut: 'Top cut',
+    topCutOff: 'Off',
+    topCutSize: (size: number) => `Top ${size}`,
+    topCutHint: 'A top cut needs at least that many players.',
+    timer: 'Round timer',
+    timerMinutes: (minutes: number) => `${minutes} min`,
+    timerCustom: 'Custom',
+    timerCustomLabel: 'Minutes per round',
+    tableNumbers: 'Table numbers',
+    draftSeating: 'Draft seating',
+    draftSeatingHint: 'Shows a random seat order before the draft.',
+    roundOne: 'Round 1 pairing',
+    roundOneRandom: 'Random',
+    roundOneAcross: 'Across the table',
+    moreOptions: 'More options',
+    matchLength: 'Match length',
+    bestOf: (games: number) => `Best of ${games}`,
+    selfReporting: 'Players report results',
+    selfReportingHint: 'Players with a linked account can send in their own results. You confirm them.',
+    lateEntries: 'Allow late entries',
+    openDecklists: 'Open decklists',
+    openDecklistsHint: 'Everyone can see submitted decks during the event. This can’t be changed after you start.',
+
+    start: 'Start event',
+    starting: 'Starting…',
+    startFailed: 'The event couldn’t be started. Check your connection and try again. Nothing you chose is lost.',
+
+    less: (label: string) => `${label}: one less`,
+    more: (label: string) => `${label}: one more`,
+  },
+
+  picker: {
+    title: 'Choose players',
+    playingTonight: (count: number) => `Playing tonight (${count})`,
+    nobodyYet: 'Nobody yet. Tap a name below, or add a new player.',
+    newPlayer: 'New player',
+    newPlayerPlaceholder: 'Type a name',
+    add: 'Add',
+    usualPlayers: 'Your players',
+    noPlayersYet: 'People you add will be listed here next time.',
+    everyonePicked: 'Everyone on your list is playing.',
+    remove: (name: string) => `Remove ${name}`,
+    pick: (name: string) => `Add ${name}`,
+    alreadyPlaying: (name: string) => `${name} is already playing tonight.`,
+    alreadyExists: (name: string) => `You already have a player named ${name}. Is this the same person?`,
+    samePerson: (name: string) => `Yes, add ${name}`,
+    differentPerson: 'No, add a new player',
+    save: 'Save',
+  },
+
+  event: {
+    title: 'Event',
+    loadFailed: 'This event couldn’t be loaded. Check your connection and try again.',
+    notFound: 'This event doesn’t exist any more.',
+    playersHeading: (count: number) => `Players (${count})`,
+    seatsHeading: 'Draft seats',
+    seatsHint: 'Sit in this order around the table. The last seat is next to seat 1.',
+    pairingsLater: 'The event is saved. Pairings, results and standings are added in the next update.',
+    summaryRounds: (rounds: number) => (rounds === 1 ? '1 round' : `${rounds} rounds`),
+    summaryTopCut: (size: number) => (size === 0 ? 'No top cut' : `Top ${size} cut`),
+    delete: 'Delete event',
+    deleteQuestion: 'Delete this event for good? Your players stay on your list.',
+    deleteConfirm: 'Yes, delete it',
+    deleteCancel: 'Keep it',
+    deleteFailed: 'The event couldn’t be deleted. Check your connection and try again.',
+  },
 
   settings: {
     databaseLabel: 'Online database',

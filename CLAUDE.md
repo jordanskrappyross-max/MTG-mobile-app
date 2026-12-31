@@ -34,5 +34,7 @@ Jordan is not a developer. Anything Jordan has to do (Vercel, Supabase, phone te
 - `src/components/` — shared pieces (`Screen` is the standard back-button + title layout)
 - `src/lib/` — non-UI code (Supabase client, sign-in helpers)
 - `src/lib/engine/` — pairings, byes, standings and top cut; import from `src/lib/engine`, not the files inside
+- `src/lib/eventDraft.ts` — the event being set up (pure logic, kept in localStorage until Start)
+- `src/lib/eventsApi.ts` — every database call for events; tests pass a fake through `EventsApiContext`
 - `src/strings.ts` — all UI text
 - `public/icons/` — app icons (placeholder hourglass)
