@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DraftPlayer, KnownFormat, KnownPlayer, StartEventRequest } from './eventDraft'
 import type { EventEntrant, EventMatch, EventRound, EventState, NewRound } from './eventProgress'
 import type { MatchResult } from './engine'
+import type { RoundTimer } from './roundTimer'
 import { supabase } from './supabase'
 
 export interface EventHeading {
@@ -52,6 +53,18 @@ export interface EventsApi {
   /** `afterRound` is the last round they play. Null brings them back. */
   setDropped(eventId: string, playerId: string, afterRound: number | null): Promise<void>
   addLatePlayer(eventId: string, player: DraftPlayer): Promise<void>
+  /** Shares the round's timer with everyone. Saving the same one twice is harmless. */
+  setTimer(roundId: string, timer: RoundTimer): Promise<void>
+  /** The usual round length, for this round and later ones. */
+  setTimerMinutes(eventId: string, minutes: number): Promise<void>
+  /** The database's clock, in milliseconds. */
+  serverTime(): Promise<number>
+  /**
+   * Calls `onChange` whenever anything in the event changes on any phone, and each
+   * time the live connection is made (something may have been missed before that).
+   * Gives back a function that stops it.
+   */
+  watchEvent(eventId: string, onChange: () => void): () => void
   /** Everyone this person might want to add to an event. */
   loadPlayers(): Promise<KnownPlayer[]>
 }
@@ -88,7 +101,14 @@ interface EventDetailsRow extends EventRow {
     dropped_after_round: number | null
     players: { id: string; display_name: string; user_id: string | null }
   }[]
-  rounds: { id: string; number: number; phase: EventRound['phase']; matches: MatchRow[] }[]
+  rounds: {
+    id: string
+    number: number
+    phase: EventRound['phase']
+    timer_ends_at: string | null
+    timer_remaining_seconds?: number | null
+    matches: MatchRow[]
+  }[]
 }
 
 interface MatchRow {
@@ -102,12 +122,14 @@ interface MatchRow {
   confirmed: boolean
 }
 
+// Rounds ask for every column, so events still open if the phase 6 database update
+// (which adds a timer column) hasn't been run yet.
 const EVENT_DETAILS = `
   id, name, created_at, organizer_id, status, planned_rounds, top_cut_size, round_timer_minutes, best_of,
   table_numbers, draft_seating, cross_pair_round_one, self_reporting, late_entries,
   formats(name),
   event_players(draft_seat, joined_round, dropped_after_round, players(id, display_name, user_id)),
-  rounds(id, number, phase, matches(
+  rounds(*, matches(
     id, table_number, player1_id, player2_id, player1_games, player2_games, drawn_games, confirmed
   ))`
 
@@ -211,7 +233,16 @@ export function createEventsApi(db: SupabaseClient): EventsApi {
           }),
         ),
         rounds: row.rounds
-          .map((r) => ({ id: r.id, number: r.number, phase: r.phase, matches: r.matches.map(toMatch).sort(byTable) }))
+          .map((r) => ({
+            id: r.id,
+            number: r.number,
+            phase: r.phase,
+            timer: {
+              endsAt: r.timer_ends_at === null ? null : Date.parse(r.timer_ends_at),
+              remaining: r.timer_remaining_seconds ?? null,
+            },
+            matches: r.matches.map(toMatch).sort(byTable),
+          }))
           .sort((a, b) => a.number - b.number),
       }
     },
@@ -309,6 +340,50 @@ export function createEventsApi(db: SupabaseClient): EventsApi {
           p_is_new: player.isNew,
         })
         .throwOnError()
+    },
+
+    async setTimer(roundId, timer) {
+      await db
+        .from('rounds')
+        .update({
+          timer_ends_at: timer.endsAt === null ? null : new Date(timer.endsAt).toISOString(),
+          timer_remaining_seconds: timer.remaining,
+        })
+        .eq('id', roundId)
+        .select('id')
+        .single()
+        .throwOnError()
+    },
+
+    async setTimerMinutes(eventId, minutes) {
+      await db.from('events').update({ round_timer_minutes: minutes }).eq('id', eventId).select('id').single().throwOnError()
+    },
+
+    async serverTime() {
+      const { data } = await db.rpc('server_time').throwOnError()
+      return Date.parse(data as string)
+    },
+
+    watchEvent(eventId, onChange) {
+      const inEvent = (table: string) => ({ event: '*' as const, schema: 'public', table, filter: `event_id=eq.${eventId}` })
+      // The name must be new each time: reopening a channel that is still closing fails.
+      const channel = db
+        .channel(`event:${eventId}:${crypto.randomUUID()}`)
+        .on('postgres_changes', inEvent('rounds'), onChange)
+        .on('postgres_changes', inEvent('matches'), onChange)
+        .on('postgres_changes', inEvent('event_players'), onChange)
+        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'events', filter: `id=eq.${eventId}` }, onChange)
+        // Removed rows only carry their own id, so they can't be filtered by event.
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'rounds' }, onChange)
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'events' }, (change) => {
+          if (change.old.id === eventId) onChange()
+        })
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') onChange()
+        })
+      return () => {
+        void db.removeChannel(channel)
+      }
     },
 
     async deleteEvent(eventId) {

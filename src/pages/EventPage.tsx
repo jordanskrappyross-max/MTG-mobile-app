@@ -5,12 +5,14 @@ import type { EventView } from '../components/event/eventView'
 import PlayersTab from '../components/event/PlayersTab'
 import RoundsTab from '../components/event/RoundsTab'
 import StandingsTab from '../components/event/StandingsTab'
+import TimerCard from '../components/event/TimerCard'
 import { useEvent } from '../components/event/useEvent'
 import Screen from '../components/Screen'
 import { errorBox, plainButton } from '../components/styles'
 import { useAuth } from '../lib/auth'
-import { winnersOf } from '../lib/eventProgress'
+import { isRoundDone, latestRound, winnersOf } from '../lib/eventProgress'
 import { useEventsApi, type EventsApi } from '../lib/eventsApi'
+import type { RoundTimer } from '../lib/roundTimer'
 import { strings } from '../strings'
 
 const t = strings.event
@@ -28,7 +30,7 @@ export default function EventPage() {
 }
 
 function LoadedEvent({ api, eventId, userId }: { api: EventsApi; eventId: string; userId: string }) {
-  const { event, problem, busy, save, reload } = useEvent(api, eventId)
+  const { event, problem, busy, save, reload, showTimer } = useEvent(api, eventId)
 
   const view = useMemo((): EventView | null => {
     if (!event) return null
@@ -63,17 +65,18 @@ function LoadedEvent({ api, eventId, userId }: { api: EventsApi; eventId: string
           />
         </div>
       )}
-      <EventTabs view={view} />
+      <EventTabs view={view} onTimerSaved={showTimer} />
     </Screen>
   )
 }
 
 type Tab = 'rounds' | 'standings' | 'players'
 
-function EventTabs({ view }: { view: EventView }) {
+function EventTabs({ view, onTimerSaved }: { view: EventView; onTimerSaved: (roundId: string, timer: RoundTimer) => void }) {
   const { event, nameOf } = view
   const [tab, setTab] = useState<Tab>('rounds')
   const winners = winnersOf(event)
+  const round = latestRound(event)
   const summary = [
     t.summaryRounds(event.plannedRounds),
     strings.events.bestOf(event.bestOf),
@@ -97,6 +100,10 @@ function EventTabs({ view }: { view: EventView }) {
             </li>
           ))}
         </ul>
+      )}
+      {/* Above the tabs, so the beep works whichever one is open. */}
+      {round && event.status === 'running' && !isRoundDone(round) && (
+        <TimerCard key={round.id} view={view} round={round} onSaved={onTimerSaved} />
       )}
       <Choice<Tab>
         label={t.tabs}

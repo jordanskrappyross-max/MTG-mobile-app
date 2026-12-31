@@ -7,6 +7,7 @@ import App from '../App'
 import { AuthContext, type AuthClient } from '../lib/auth'
 import type { EventRound } from '../lib/eventProgress'
 import { EventsApiContext, type EventDetails } from '../lib/eventsApi'
+import { NOT_STARTED } from '../lib/roundTimer'
 import { strings } from '../strings'
 import { entrant, fakeEventsApi, makeDetails } from '../test/fakeEventsApi'
 
@@ -19,6 +20,7 @@ const round = (number: number, scores: (string | null)[], changes: Partial<Event
     id: `r${number}`,
     number,
     phase: 'swiss',
+    timer: NOT_STARTED,
     matches: scores.map((score, i) => {
       const [player1Games, player2Games] = (score ?? '').split('-').map(Number)
       return {
