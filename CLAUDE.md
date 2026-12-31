@@ -32,6 +32,7 @@ Jordan is not a developer. Anything Jordan has to do (Vercel, Supabase, phone te
 ## Layout
 - `src/pages/` — one file per screen
 - `src/components/` — shared pieces (`Screen` is the standard back-button + title layout)
-- `src/lib/` — non-UI code (Supabase client, later the engine)
+- `src/lib/` — non-UI code (Supabase client, sign-in helpers)
+- `src/lib/engine/` — pairings, byes, standings and top cut; import from `src/lib/engine`, not the files inside
 - `src/strings.ts` — all UI text
 - `public/icons/` — app icons (placeholder hourglass)
