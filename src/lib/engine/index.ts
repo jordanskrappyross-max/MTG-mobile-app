@@ -1,0 +1,13 @@
+/**
+ * The tournament engine: Swiss pairings, byes, standings and top cut.
+ * Plain TypeScript with no React or Supabase. Nothing here is stored; standings
+ * are worked out from the match results every time.
+ */
+export { maxSwissRounds, pairNextRound } from './pairing'
+export type { PairingFailure, PairingOutcome, RandomSource } from './pairing'
+export { finishedRounds, isMatchFinished, isValidResult } from './results'
+export { computeStandings } from './standings'
+export type { Standing } from './standings'
+export { nextTopCutRound, startTopCut } from './topCut'
+export type { TopCutProgress, TopCutStart } from './topCut'
+export type { EventPlayer, Match, MatchResult, Pairing, PlayerId } from './types'
