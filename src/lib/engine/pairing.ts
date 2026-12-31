@@ -1,4 +1,5 @@
 import { minCostPerfectMatching } from './matching'
+import { shuffled, type RandomSource } from './random'
 import { isMatchFinished } from './results'
 import { computeStandings, type Standing } from './standings'
 import type { EventPlayer, Match, Pairing, PlayerId } from './types'
@@ -17,9 +18,6 @@ export type PairingFailure =
 export type PairingOutcome =
   | { ok: true; round: number; pairings: Pairing[] }
   | { ok: false; reason: PairingFailure }
-
-/** Returns a number from 0 up to (not including) 1, like Math.random. */
-export type RandomSource = () => number
 
 /** The most Swiss rounds an event of this size can have. */
 export function maxSwissRounds(playerCount: number): number {
@@ -125,13 +123,4 @@ function pairPool(pool: Standing[], met: Map<PlayerId, Set<PlayerId>>, random: R
     pairings.push({ table: pairings.length + 1, player1: playerId, player2 })
   }
   return pairings
-}
-
-function shuffled<T>(items: T[], random: RandomSource): T[] {
-  const result = [...items]
-  for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[result[i], result[j]] = [result[j], result[i]]
-  }
-  return result
 }
