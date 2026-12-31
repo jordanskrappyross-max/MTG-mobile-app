@@ -13,6 +13,7 @@ import {
   type RandomSource,
   type Standing,
 } from './engine'
+import type { RoundTimer } from './roundTimer'
 
 export type RoundPhase = 'swiss' | 'top_cut'
 
@@ -28,6 +29,7 @@ export interface EventRound {
   /** Counts up through the whole event, so the top cut carries on after the Swiss rounds. */
   number: number
   phase: RoundPhase
+  timer: RoundTimer
   matches: EventMatch[]
 }
 

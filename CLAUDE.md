@@ -39,5 +39,7 @@ Jordan is not a developer. Anything Jordan has to do (Vercel, Supabase, phone te
 - `src/lib/eventProgress.ts` — what happens next in a running event, and what may still be changed (pure logic, on top of the engine)
 - `src/components/event/` — the parts of the event page; every change goes through `save` in `useEvent.ts`, which reloads the event after
 - `src/test/fakeEventsApi.ts` — an in-memory stand-in for the database, for screen tests
+- `src/lib/roundTimer.ts` — round timer rules (pure logic); the screen part is `src/components/event/TimerCard.tsx`
+- `src/lib/beep.ts` — sound and vibration (Firefox on Android never vibrates; sound needs a tap first)
 - `src/strings.ts` — all UI text
 - `public/icons/` — app icons (placeholder hourglass)

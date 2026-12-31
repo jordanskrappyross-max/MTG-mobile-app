@@ -2,6 +2,7 @@ import { vi } from 'vitest'
 import type { MatchResult } from '../lib/engine'
 import type { StartEventRequest } from '../lib/eventDraft'
 import type { EventEntrant, EventMatch } from '../lib/eventProgress'
+import { NOT_STARTED, type RoundTimer } from '../lib/roundTimer'
 import type { EventDetails, EventsApi, SetupData } from '../lib/eventsApi'
 
 export const entrant = (id: string, name: string, changes: Partial<EventEntrant> = {}): EventEntrant => ({
@@ -49,6 +50,8 @@ export function fakeEventsApi(start: EventDetails, setup: SetupData = emptySetup
       rounds: event.rounds.map((r) => ({ ...r, matches: r.matches.map((m) => (matching(m) ? { ...m, ...changes } : m)) })),
     })
 
+  let changed: (() => void) | null = null
+
   return {
     loadSetup: vi.fn(async (_userId: string) => setup),
     loadPlayers: vi.fn(async () => setup.players),
@@ -60,7 +63,7 @@ export function fakeEventsApi(start: EventDetails, setup: SetupData = emptySetup
       change({
         rounds: [
           ...event.rounds,
-          { ...round, matches: round.matches.map((m) => ({ ...m, score: null, confirmed: false })) },
+          { ...round, timer: NOT_STARTED, matches: round.matches.map((m) => ({ ...m, score: null, confirmed: false })) },
         ],
       }),
     ),
@@ -78,5 +81,21 @@ export function fakeEventsApi(start: EventDetails, setup: SetupData = emptySetup
     addLatePlayer: vi.fn<EventsApi['addLatePlayer']>(async (_eventId, player) =>
       change({ players: [...event.players, entrant(player.id, player.name, { joinedRound: event.rounds.length + 1 })] }),
     ),
-  } satisfies EventsApi
+    setTimer: vi.fn(async (roundId: string, timer: RoundTimer) =>
+      change({ rounds: event.rounds.map((r) => (r.id === roundId ? { ...r, timer } : r)) }),
+    ),
+    setTimerMinutes: vi.fn(async (_eventId: string, timerMinutes: number) => change({ timerMinutes })),
+    serverTime: vi.fn(async () => Date.now()),
+    watchEvent: vi.fn((_eventId: string, onChange: () => void) => {
+      changed = onChange
+      return () => {
+        changed = null
+      }
+    }),
+    /** A change made on another phone. */
+    changeElsewhere(changes: Partial<EventDetails>) {
+      change(changes)
+      changed?.()
+    },
+  } satisfies EventsApi & { changeElsewhere: unknown }
 }

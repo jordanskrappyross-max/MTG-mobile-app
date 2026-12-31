@@ -1,7 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { EventDetails, EventsApi } from '../../lib/eventsApi'
+import type { RoundTimer } from '../../lib/roundTimer'
+import { readSaved, writeSaved } from '../../lib/storage'
 
 export type EventProblem = 'load' | 'save' | 'refresh'
+
+const LAST_EVENT_KEY = 'upkeep.lastEvent'
+
+/** The copy of this event kept on the device, so its timer still opens offline. */
+function savedCopy(eventId: string): EventDetails | null {
+  const saved = readSaved<EventDetails>(LAST_EVENT_KEY)
+  return saved?.id === eventId ? { ...saved, createdAt: new Date(saved.createdAt) } : null
+}
 
 /**
  * Loads an event, and reloads it after every change. The event is undefined until
@@ -25,23 +35,44 @@ export function useEvent(api: EventsApi, eventId: string) {
   const reload = useCallback(() => {
     load().then(
       () => active.current && setProblem(null),
-      () => active.current && setProblem((p) => p ?? 'load'),
+      () => {
+        if (!active.current) return
+        setProblem((p) => p ?? 'load')
+        setEvent((shown) => shown ?? savedCopy(eventId) ?? undefined)
+      },
     )
-  }, [load])
+  }, [load, eventId])
+
+  useEffect(() => {
+    if (event?.id === eventId) writeSaved(LAST_EVENT_KEY, event)
+  }, [event, eventId])
 
   useEffect(() => {
     active.current = true
     reload()
-    // Coming back to the app shows what changed on other phones meanwhile.
+    // A save reloads by itself when it's done.
+    const refresh = () => {
+      if (!saving.current) load().then(() => active.current && setProblem((p) => (p === 'save' ? p : null)), () => {})
+    }
+    // One change can touch many rows (a new round has a row per match), so wait a
+    // moment and reload once.
+    let soon: ReturnType<typeof setTimeout> | undefined
+    const stopWatching = api.watchEvent(eventId, () => {
+      clearTimeout(soon)
+      soon = setTimeout(refresh, 300)
+    })
+    // Live updates stop while the app is in the background, so catch up on return.
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && !saving.current) load().catch(() => {})
+      if (document.visibilityState === 'visible') refresh()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => {
       active.current = false
+      clearTimeout(soon)
+      stopWatching()
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [load, reload])
+  }, [api, eventId, load, reload])
 
   const save = useCallback(
     async (action: () => Promise<void>) => {
@@ -68,5 +99,12 @@ export function useEvent(api: EventsApi, eventId: string) {
     [load],
   )
 
-  return { event, problem, busy, save, reload }
+  /** Shows a timer that was just saved, without waiting for a reload. */
+  const showTimer = useCallback((roundId: string, timer: RoundTimer) => {
+    loadCount.current++ // A load that is still on its way has the old timer.
+    setEvent((shown) => shown && { ...shown, rounds: shown.rounds.map((r) => (r.id === roundId ? { ...r, timer } : r)) })
+    load().catch(() => {})
+  }, [load])
+
+  return { event, problem, busy, save, reload, showTimer }
 }

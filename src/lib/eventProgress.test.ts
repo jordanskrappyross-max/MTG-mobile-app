@@ -13,6 +13,7 @@ import {
   type EventState,
   type NewRound,
 } from './eventProgress'
+import { NOT_STARTED } from './roundTimer'
 
 function makeEvent(playerCount: number, changes: Partial<EventState> = {}): EventState {
   return {
@@ -37,7 +38,7 @@ function makeEvent(playerCount: number, changes: Partial<EventState> = {}): Even
 /** What the database does when a round is saved. */
 const withRound = (event: EventState, round: NewRound): EventState => ({
   ...event,
-  rounds: [...event.rounds, { ...round, matches: round.matches.map((m) => ({ ...m, score: null, confirmed: false })) }],
+  rounds: [...event.rounds, { ...round, timer: NOT_STARTED, matches: round.matches.map((m) => ({ ...m, score: null, confirmed: false })) }],
 })
 
 /** Fills in the latest round. `score` picks each result; the first match is number 0. */
