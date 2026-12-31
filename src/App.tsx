@@ -3,6 +3,7 @@ import Launch from './pages/Launch'
 import Placeholder from './pages/Placeholder'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
+import Privacy from './pages/Privacy'
 import NotFound from './pages/NotFound'
 import { strings } from './strings'
 
@@ -15,6 +16,7 @@ export default function App() {
       <Route path="/cards" element={<Placeholder title={strings.pages.cards} />} />
       <Route path="/profile" element={<Profile />} />
       <Route path="/settings" element={<Settings />} />
+      <Route path="/privacy" element={<Privacy />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   )
