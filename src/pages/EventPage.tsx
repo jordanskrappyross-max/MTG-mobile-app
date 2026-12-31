@@ -1,14 +1,21 @@
-import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { Choice } from '../components/controls'
+import type { EventView } from '../components/event/eventView'
+import PlayersTab from '../components/event/PlayersTab'
+import RoundsTab from '../components/event/RoundsTab'
+import StandingsTab from '../components/event/StandingsTab'
+import { useEvent } from '../components/event/useEvent'
 import Screen from '../components/Screen'
-import { card, dangerButton, errorBox, plainButton } from '../components/styles'
+import { errorBox, plainButton } from '../components/styles'
 import { useAuth } from '../lib/auth'
-import { useEventsApi, type EventDetails, type EventsApi } from '../lib/eventsApi'
+import { winnersOf } from '../lib/eventProgress'
+import { useEventsApi, type EventsApi } from '../lib/eventsApi'
 import { strings } from '../strings'
 
 const t = strings.event
 
-/** A started event. Phase 5 adds the rounds here. */
+/** A started event: its rounds, standings and players. */
 export default function EventPage() {
   const { eventId = '' } = useParams()
   const api = useEventsApi()
@@ -21,58 +28,68 @@ export default function EventPage() {
 }
 
 function LoadedEvent({ api, eventId, userId }: { api: EventsApi; eventId: string; userId: string }) {
-  const [event, setEvent] = useState<EventDetails | null | undefined>(undefined)
-  const [failed, setFailed] = useState(false)
-  const [attempt, setAttempt] = useState(0)
+  const { event, problem, busy, save, reload } = useEvent(api, eventId)
 
-  useEffect(() => {
-    let active = true
-    api.loadEvent(eventId).then(
-      (loaded) => active && setEvent(loaded),
-      () => active && setFailed(true),
-    )
-    return () => {
-      active = false
+  const view = useMemo((): EventView | null => {
+    if (!event) return null
+    const names = new Map(event.players.map((p) => [p.id, p.name]))
+    return {
+      api,
+      event,
+      userId,
+      isOrganizer: event.organizerId === userId,
+      busy,
+      save,
+      nameOf: (id) => names.get(id) ?? '',
     }
-  }, [api, eventId, attempt])
+  }, [api, event, userId, busy, save])
 
-  if (failed) {
+  if (event === undefined && problem) {
     return (
       <Screen title={t.title} backTo="/events">
-        <div className="flex flex-col gap-4">
-          <p role="alert" className={errorBox}>
-            {t.loadFailed}
-          </p>
-          <button
-            type="button"
-            className={plainButton}
-            onClick={() => {
-              setFailed(false)
-              setAttempt((n) => n + 1)
-            }}
-          >
-            {strings.events.tryAgain}
-          </button>
-        </div>
+        <ProblemBox text={t.loadFailed} onRetry={reload} />
       </Screen>
     )
   }
   if (event === undefined) return <Message text={strings.events.loading} />
-  if (event === null) return <Message text={t.notFound} />
+  if (!event || !view) return <Message text={t.notFound} />
+  return (
+    <Screen title={event.name ?? strings.events.autoName(event.formatName, event.createdAt)} backTo="/events">
+      {problem && (
+        <div className="sticky top-2 z-10 mb-4">
+          <ProblemBox
+            text={problem === 'save' ? t.saveFailed : problem === 'refresh' ? t.refreshFailed : t.loadFailed}
+            onRetry={problem === 'save' ? undefined : reload}
+          />
+        </div>
+      )}
+      <EventTabs view={view} />
+    </Screen>
+  )
+}
 
+type Tab = 'rounds' | 'standings' | 'players'
+
+function EventTabs({ view }: { view: EventView }) {
+  const { event, nameOf } = view
+  const [tab, setTab] = useState<Tab>('rounds')
+  const winners = winnersOf(event)
   const summary = [
     t.summaryRounds(event.plannedRounds),
     strings.events.bestOf(event.bestOf),
     t.summaryTopCut(event.topCutSize),
     strings.events.timerMinutes(event.timerMinutes),
   ]
-  const players = [...event.players].sort((a, b) =>
-    event.draftSeating ? (a.draftSeat ?? Infinity) - (b.draftSeat ?? Infinity) : a.name.localeCompare(b.name, undefined, { numeric: true }),
-  )
 
   return (
-    <Screen title={event.name ?? strings.events.autoName(event.formatName, event.createdAt)} backTo="/events">
-      <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-5">
+      {(winners.length > 0 || event.status === 'finished') && (
+        <section className="rounded-2xl bg-emerald-900 p-4 text-emerald-50">
+          {winners.length > 0 && <p className="break-words text-xl font-bold">{t.winner(winners.map(nameOf))}</p>}
+          {event.status === 'finished' && <p>{t.finished}</p>}
+        </section>
+      )}
+      {event.rounds.length === 0 && (
         <ul className="flex flex-wrap gap-2 text-slate-300">
           {summary.map((item) => (
             <li key={item} className="rounded-full bg-slate-800 px-3 py-1">
@@ -80,72 +97,45 @@ function LoadedEvent({ api, eventId, userId }: { api: EventsApi; eventId: string
             </li>
           ))}
         </ul>
-        <p className="rounded-2xl bg-indigo-950 p-4 text-indigo-100">{t.pairingsLater}</p>
-        <section aria-labelledby="players" className={card}>
-          <h2 id="players" className="text-lg font-bold">
-            {event.draftSeating ? t.seatsHeading : t.playersHeading(players.length)}
-          </h2>
-          {event.draftSeating && <p className="text-sm text-slate-400">{t.seatsHint}</p>}
-          <ol className="mt-2 divide-y divide-slate-700/60">
-            {players.map((p, i) => (
-              <li key={p.id} className="flex gap-3 py-2 text-lg">
-                <span className="w-6 shrink-0 text-right text-slate-500">{i + 1}</span>
-                <span className="min-w-0 break-words">{p.name}</span>
-              </li>
-            ))}
-          </ol>
-        </section>
-        {event.organizerId === userId && <DeleteEvent api={api} eventId={eventId} />}
-      </div>
-    </Screen>
+      )}
+      <Choice<Tab>
+        label={t.tabs}
+        hideLabel
+        value={tab}
+        options={[
+          { value: 'rounds', label: t.tabRounds },
+          { value: 'standings', label: t.tabStandings },
+          { value: 'players', label: t.tabPlayers },
+        ]}
+        onChange={setTab}
+      />
+      {tab === 'rounds' && (
+        <RoundsTab
+          view={view}
+          onShowStandings={() => {
+            setTab('standings')
+            window.scrollTo({ top: 0 })
+          }}
+        />
+      )}
+      {tab === 'standings' && <StandingsTab view={view} />}
+      {tab === 'players' && <PlayersTab view={view} />}
+    </div>
   )
 }
 
-function DeleteEvent({ api, eventId }: { api: EventsApi; eventId: string }) {
-  const navigate = useNavigate()
-  const [asking, setAsking] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-
-  if (!asking) {
-    return (
-      <button type="button" className={plainButton} onClick={() => setAsking(true)}>
-        {t.delete}
-      </button>
-    )
-  }
+function ProblemBox({ text, onRetry }: { text: string; onRetry?: () => void }) {
   return (
-    <section className={`${card} flex flex-col gap-3`}>
-      <p>{t.deleteQuestion}</p>
-      {failed && (
-        <p role="alert" className={errorBox}>
-          {t.deleteFailed}
-        </p>
+    <div className="flex flex-col gap-3">
+      <p role="alert" className={errorBox}>
+        {text}
+      </p>
+      {onRetry && (
+        <button type="button" className={plainButton} onClick={onRetry}>
+          {strings.events.tryAgain}
+        </button>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" className={plainButton} disabled={busy} onClick={() => setAsking(false)}>
-          {t.deleteCancel}
-        </button>
-        <button
-          type="button"
-          className={dangerButton}
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true)
-            setFailed(false)
-            try {
-              await api.deleteEvent(eventId)
-              navigate('/events', { replace: true })
-            } catch {
-              setFailed(true)
-              setBusy(false)
-            }
-          }}
-        >
-          {t.deleteConfirm}
-        </button>
-      </div>
-    </section>
+    </div>
   )
 }
 

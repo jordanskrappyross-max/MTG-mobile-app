@@ -3,6 +3,7 @@
  * Plain TypeScript with no React or Supabase. Nothing here is stored; standings
  * are worked out from the match results every time.
  */
+export { pairAcrossTable } from './acrossTable'
 export { maxSwissRounds, pairNextRound } from './pairing'
 export type { PairingFailure, PairingOutcome } from './pairing'
 export { shuffled } from './random'

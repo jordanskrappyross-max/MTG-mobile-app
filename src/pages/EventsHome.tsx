@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Choice, Stepper, Switch } from '../components/controls'
 import Screen from '../components/Screen'
@@ -18,6 +18,7 @@ import {
   type TopCutSize,
 } from '../lib/eventDraft'
 import { useEventSetup } from '../lib/eventSetup'
+import type { EventHeading } from '../lib/eventsApi'
 import { strings } from '../strings'
 
 const t = strings.events
@@ -57,26 +58,7 @@ export default function EventsHome() {
   return (
     <Screen title={strings.pages.events}>
       <div className="flex flex-col gap-5">
-        {data.running.length > 0 && (
-          <section aria-labelledby="running">
-            <h2 id="running" className="mb-2 text-lg font-bold">
-              {t.inProgress}
-            </h2>
-            <ul className="flex flex-col gap-2">
-              {data.running.map((e) => (
-                <li key={e.id}>
-                  <Link
-                    to={`/events/${e.id}`}
-                    className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-emerald-800 px-4 py-3 font-semibold active:bg-emerald-900"
-                  >
-                    <span className="truncate">{e.name ?? t.autoName(e.formatName, e.createdAt)}</span>
-                    <span aria-hidden="true">→</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <EventLinks heading={t.inProgress} events={data.running} className="bg-emerald-800 active:bg-emerald-900" />
 
         <Choice<EventKind>
           label={t.kindLabel}
@@ -223,8 +205,35 @@ export default function EventsHome() {
         <button type="button" disabled={starting} onClick={start} className={`${primaryButton} min-h-16 text-xl`}>
           {starting ? t.starting : t.start}
         </button>
+
+        <EventLinks heading={t.finished} events={data.finished} className="bg-slate-800 active:bg-slate-700" />
       </div>
     </Screen>
+  )
+}
+
+function EventLinks({ heading, events, className }: { heading: string; events: EventHeading[]; className: string }) {
+  const id = useId()
+  if (events.length === 0) return null
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="mb-2 text-lg font-bold">
+        {heading}
+      </h2>
+      <ul className="flex flex-col gap-2">
+        {events.map((e) => (
+          <li key={e.id}>
+            <Link
+              to={`/events/${e.id}`}
+              className={`flex min-h-12 items-center justify-between gap-3 rounded-2xl px-4 py-3 font-semibold ${className}`}
+            >
+              <span className="truncate">{e.name ?? t.autoName(e.formatName, e.createdAt)}</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
